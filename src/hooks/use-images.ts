@@ -5,7 +5,7 @@ import { userMessage } from "@/lib/errors";
 import { createThumbnail, MAX_IMAGES, validateImageFile } from "@/lib/image-processing";
 import { loadDrafts, updateDrafts } from "@/lib/storage";
 import { createId } from "@/lib/text";
-import type { Rotation, ScanImage } from "@/types";
+import type { CropRect, Rotation, ScanImage } from "@/types";
 
 export function useImages() {
   const [images, setImages] = useState<ScanImage[]>([]);
@@ -27,9 +27,9 @@ export function useImages() {
       try {
         const drafts = await loadDrafts();
         const revived = await Promise.all(
-          drafts.map(async ({ id, name, blob, rotation }) => {
+          drafts.map(async ({ id, name, blob, rotation, crop = null }) => {
             try {
-              return { id, name, blob, rotation, thumbUrl: URL.createObjectURL(await createThumbnail(blob)) };
+              return { id, name, blob, rotation, crop, thumbUrl: URL.createObjectURL(await createThumbnail(blob, crop)) };
             } catch {
               return null;
             }
@@ -52,11 +52,11 @@ export function useImages() {
 
   useEffect(() => {
     if (!restored) return;
-    const next = new Map(images.map((img, order) => [img.id, `${order}:${img.rotation}`]));
+    const next = new Map(images.map((img, order) => [img.id, `${order}:${img.rotation}:${JSON.stringify(img.crop)}`]));
     const changed = images.flatMap((img, order) =>
       savedKeys.current.get(img.id) === next.get(img.id)
         ? []
-        : [{ id: img.id, name: img.name, blob: img.blob, rotation: img.rotation, order }],
+        : [{ id: img.id, name: img.name, blob: img.blob, rotation: img.rotation, crop: img.crop, order }],
     );
     const removed = [...savedKeys.current.keys()].filter((id) => !next.has(id));
     savedKeys.current = next;
@@ -81,7 +81,7 @@ export function useImages() {
         } else {
           try {
             const thumbUrl = URL.createObjectURL(await createThumbnail(file));
-            const image: ScanImage = { id: createId(), name: file.name, blob: file, rotation: 0, thumbUrl };
+            const image: ScanImage = { id: createId(), name: file.name, blob: file, rotation: 0, crop: null, thumbUrl };
             setImages((current) => [...current, image]);
             room--;
           } catch (error) {
@@ -110,6 +110,17 @@ export function useImages() {
     );
   }, []);
 
+  /** Only records the area to keep; the photo itself is untouched, so a crop can be undone. */
+  const crop = useCallback(async (id: string, area: CropRect | null) => {
+    const target = imagesRef.current.find((i) => i.id === id);
+    if (!target) return;
+    const thumbUrl = URL.createObjectURL(await createThumbnail(target.blob, area));
+    const latest = imagesRef.current.find((i) => i.id === id);
+    if (!latest) return URL.revokeObjectURL(thumbUrl); // Removed meanwhile.
+    URL.revokeObjectURL(latest.thumbUrl);
+    setImages((current) => current.map((i) => (i.id === id ? { ...i, crop: area, thumbUrl } : i)));
+  }, []);
+
   const move = useCallback((id: string, offset: -1 | 1) => {
     setImages((current) => {
       const from = current.findIndex((i) => i.id === id);
@@ -126,5 +137,5 @@ export function useImages() {
     setImages([]);
   }, []);
 
-  return { images, pendingCount, add, remove, rotate, move, clear };
+  return { images, pendingCount, add, remove, rotate, crop, move, clear };
 }

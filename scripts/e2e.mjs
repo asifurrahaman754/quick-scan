@@ -331,6 +331,58 @@ const scenarios = {
     await context.close();
   },
 
+  /** Cropping by drag, on a rotated photo, across a reload, and undoing it. */
+  async crop({ open, f }) {
+    const { page, context } = await open();
+    await page.getByTestId("gallery-input").setInputFiles(img("en.png", f.flippedEnglish));
+    await page.getByRole("button", { name: "Rotate image 1" }).click();
+    await page.getByRole("button", { name: "Rotate image 1" }).click();
+    const openCrop = async () => {
+      await page.getByRole("button", { name: "Preview image 1" }).click();
+      await page.getByRole("button", { name: "Crop", exact: true }).click();
+      await page.getByTestId("crop-frame").waitFor();
+    };
+    const box = () => page.getByTestId("crop-frame").boundingBox();
+    await openCrop();
+    const full = await box();
+    // Question 3 and its options fill the top 200 of 800 px; drag the top edge below them.
+    await page.mouse.move(full.x + full.width / 2, full.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(full.x + full.width / 2, full.y + 2 + full.height * 0.26, { steps: 5 });
+    await page.mouse.up();
+    const cut = await box();
+    assert.ok(Math.abs((cut.y - full.y) / full.height - 0.26) < 0.02 && Math.abs(cut.y + cut.height - full.y - full.height) < 2);
+    await page.screenshot({ path: path.join(results, "crop-mobile.png") });
+    await page.getByRole("button", { name: "Apply crop" }).click();
+    await page.getByRole("heading", { name: "Image 1 of 1" }).waitFor();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(results, "cropped-mobile.png") });
+    await page.reload();
+    await page.getByRole("button", { name: "Submit" }).click();
+    await page.getByRole("heading", { name: "Where do you want to research?" }).waitFor({ timeout: 90000 });
+    await page.keyboard.press("Escape");
+    const text = await page.locator("#extracted-text").inputValue();
+    assert.ok(similarity(text, PAGE_2.split("\n").slice(2).join("\n")) > 0.9, `only question 4 is read:\n${text}`);
+
+    // Keyboard, Cancel and Reset.
+    await page.getByRole("button", { name: "New scan" }).click();
+    await page.getByTestId("gallery-input").setInputFiles(img("en.png", f.english));
+    await openCrop();
+    await page.getByRole("button", { name: "Crop bottom edge" }).focus();
+    for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowUp");
+    const [start, shorter] = [full.height, (await box()).height];
+    assert.ok(Math.abs(shorter / start - 0.9) < 0.02);
+    await page.getByRole("button", { name: "Apply crop" }).click();
+    await page.getByRole("button", { name: "Crop", exact: true }).click();
+    await page.getByTestId("crop-frame").waitFor();
+    assert.ok(Math.abs((await box()).height - shorter) < 2, "earlier crop is remembered");
+    await page.getByRole("button", { name: "Reset" }).click();
+    assert.ok(Math.abs((await box()).height - start) < 2, "whole photo is still available");
+    await page.keyboard.press("Escape");
+    await page.getByRole("heading", { name: "Image 1 of 1" }).waitFor();
+    await context.close();
+  },
+
   async offline({ open, f }) {
     const { page, context, requests } = await open();
     await page.waitForFunction(() => navigator.serviceWorker.controller);

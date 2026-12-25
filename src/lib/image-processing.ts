@@ -1,13 +1,14 @@
 import { CancelledError, UserError } from "@/lib/errors";
 import { enhancePixels } from "@/lib/pixels";
 import type { PixelJob } from "@/lib/preprocess.worker";
-import type { EnhancementMode, Rotation } from "@/types";
+import type { CropRect, EnhancementMode, Rotation } from "@/types";
 
 export const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_IMAGES = 30;
 
 const THUMB_EDGE = 480;
+const PREVIEW_EDGE = 1600;
 /** About 300 dpi for a textbook page: enough for Bengali conjuncts, safe for phone memory. */
 const MAX_OCR_EDGE = 2600;
 const MIN_OCR_EDGE = 1600;
@@ -66,20 +67,45 @@ function freeCanvas(canvas: HTMLCanvasElement) {
   canvas.width = canvas.height = 0;
 }
 
-export async function createThumbnail(blob: Blob): Promise<Blob> {
+function cropPixels({ width, height }: Drawable, crop: CropRect | null) {
+  const { x, y, w, h } = crop ?? { x: 0, y: 0, w: 1, h: 1 };
+  return { x: x * width, y: y * height, width: Math.max(1, w * width), height: Math.max(1, h * height) };
+}
+
+/** Draws the kept part of a photo, turned and scaled, onto a new canvas. */
+function draw(image: Drawable, crop: CropRect | null, rotation: Rotation, scale: number, willReadFrequently: boolean) {
+  const part = cropPixels(image, crop);
+  const w = Math.max(1, Math.round(part.width * scale));
+  const h = Math.max(1, Math.round(part.height * scale));
+  const sideways = rotation === 90 || rotation === 270;
+  const { canvas, ctx } = makeCanvas(sideways ? h : w, sideways ? w : h, willReadFrequently);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((rotation * Math.PI) / 180);
+  ctx.drawImage(image.source, part.x, part.y, part.width, part.height, -w / 2, -h / 2, w, h);
+  ctx.resetTransform();
+  return { canvas, ctx };
+}
+
+async function renderJpeg(blob: Blob, crop: CropRect | null, rotation: Rotation, maxEdge: number): Promise<Blob> {
   const image = await decode(blob);
   try {
-    const scale = Math.min(1, THUMB_EDGE / Math.max(image.width, image.height));
-    const w = Math.max(1, Math.round(image.width * scale));
-    const h = Math.max(1, Math.round(image.height * scale));
-    const { canvas, ctx } = makeCanvas(w, h, false);
-    ctx.drawImage(image.source, 0, 0, w, h);
-    const thumb = await toBlob(canvas, "image/jpeg", 0.8);
+    const part = cropPixels(image, crop);
+    const { canvas } = draw(image, crop, rotation, Math.min(1, maxEdge / Math.max(part.width, part.height)), false);
+    const out = await toBlob(canvas, "image/jpeg", 0.8);
     freeCanvas(canvas);
-    return thumb;
+    return out;
   } finally {
     image.release();
   }
+}
+
+/** The gallery rotates thumbnails with CSS, so only the crop is baked in. */
+export function createThumbnail(blob: Blob, crop: CropRect | null = null): Promise<Blob> {
+  return renderJpeg(blob, crop, 0, THUMB_EDGE);
+}
+
+export function renderPreview(blob: Blob, crop: CropRect | null, rotation: Rotation): Promise<Blob> {
+  return renderJpeg(blob, crop, rotation, PREVIEW_EDGE);
 }
 
 export interface PreparedImage {
@@ -88,9 +114,10 @@ export interface PreparedImage {
   height: number;
 }
 
-/** Resizes, rotates and enhances one image for OCR. */
+/** Crops, resizes, rotates and enhances one image for OCR. */
 export async function prepareForOcr(
   blob: Blob,
+  crop: CropRect | null,
   rotation: Rotation,
   mode: EnhancementMode,
   signal: AbortSignal,
@@ -98,16 +125,11 @@ export async function prepareForOcr(
   const image = await decode(blob);
   try {
     if (signal.aborted) throw new CancelledError();
-    const edge = Math.max(image.width, image.height);
+    const part = cropPixels(image, crop);
+    const edge = Math.max(part.width, part.height);
     const scale =
       edge > MAX_OCR_EDGE ? MAX_OCR_EDGE / edge : edge < MIN_OCR_EDGE ? Math.min(MAX_UPSCALE, MIN_OCR_EDGE / edge) : 1;
-    const w = Math.max(1, Math.round(image.width * scale));
-    const h = Math.max(1, Math.round(image.height * scale));
-    const sideways = rotation === 90 || rotation === 270;
-    const { canvas, ctx } = makeCanvas(sideways ? h : w, sideways ? w : h, true);
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((rotation * Math.PI) / 180);
-    ctx.drawImage(image.source, -w / 2, -h / 2, w, h);
+    const { canvas, ctx } = draw(image, crop, rotation, scale, true);
 
     if (mode !== "none") {
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);

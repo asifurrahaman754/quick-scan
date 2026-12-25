@@ -7,12 +7,22 @@ export type EnhancementMode = "none" | "standard" | "threshold";
 export type Theme = "light" | "dark";
 export type Rotation = 0 | 90 | 180 | 270;
 
+/** Part of a photo to keep, as fractions of its sides, before rotation. */
+export interface CropRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface ScanImage {
   id: string;
   name: string;
   blob: Blob;
   thumbUrl: string;
   rotation: Rotation;
+  /** null keeps the whole photo. */
+  crop: CropRect | null;
 }
 
 export type ImageStatus = "pending" | "processing" | "completed" | "failed" | "cancelled";

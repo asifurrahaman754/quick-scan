@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, RotateCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { ImagePreviewDialog } from "@/components/image-preview/image-preview-dialog";
-import type { ImageJob, ScanImage } from "@/types";
+import type { CropRect, ImageJob, ScanImage } from "@/types";
 
 interface ImageGalleryProps {
   images: ScanImage[];
@@ -11,11 +11,12 @@ interface ImageGalleryProps {
   pendingCount: number;
   onRemove: (id: string) => void;
   onRotate: (id: string) => void;
+  onCrop: (id: string, crop: CropRect | null) => Promise<void>;
   onMove: (id: string, offset: -1 | 1) => void;
   onClear: () => void;
 }
 
-export function ImageGallery({ images, jobs, pendingCount, onRemove, onRotate, onMove, onClear }: ImageGalleryProps) {
+export function ImageGallery({ images, jobs, pendingCount, onRemove, onRotate, onCrop, onMove, onClear }: ImageGalleryProps) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   if (!images.length && !pendingCount) return null;
 
@@ -105,7 +106,7 @@ export function ImageGallery({ images, jobs, pendingCount, onRemove, onRotate, o
         })}
       </ol>
 
-      <ImagePreviewDialog images={images} openId={previewId} onChange={setPreviewId} onRotate={onRotate} />
+      <ImagePreviewDialog images={images} openId={previewId} onChange={setPreviewId} onRotate={onRotate} onCrop={onCrop} />
     </section>
   );
 }

@@ -78,6 +78,7 @@ When upgrading `tesseract.js`, also update `OCR_ASSET_VERSION` in `src/constants
 
 - Filling in the ChatGPT prompt uses `?prompt=`, which works but isn't documented by OpenAI and could stop. Very long prompts (about 1,500 Bengali characters or more) are only copied, and need pasting.
 - Upside-down and sideways pages are corrected automatically, but take two to three times as long. Rotate a page yourself if its text still comes out wrong.
+- To leave out a page header, background or facing page, open the image and use **Crop**. The original photo is kept, so a crop can be changed or reset until the scan finishes.
 - Reading order is rebuilt from word positions. Option grids, simple tables and two-column pages work; three or more columns, or very tilted pages, can still come out of order.
 - OCR accuracy depends on the photo. Blur, curved pages, handwriting, equations and decorative fonts reduce it. Check the text before researching.
 - Question detection is best effort and relies on numbers such as `1.`, `২)` or `প্রশ্ন ৩:`.

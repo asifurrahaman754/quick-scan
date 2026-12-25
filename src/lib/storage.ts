@@ -1,4 +1,4 @@
-import type { Rotation, ScanSession } from "@/types";
+import type { CropRect, Rotation, ScanSession } from "@/types";
 
 const DB_NAME = "question-scanner";
 const DB_VERSION = 1;
@@ -11,6 +11,8 @@ export interface DraftImage {
   name: string;
   blob: Blob;
   rotation: Rotation;
+  /** Missing on images saved before cropping existed. */
+  crop?: CropRect | null;
   order: number;
 }
 

@@ -54,6 +54,7 @@ export function HomeView(props: HomeViewProps) {
           pendingCount={pendingCount}
           onRemove={library.remove}
           onRotate={library.rotate}
+          onCrop={library.crop}
           onMove={library.move}
           onClear={library.clear}
         />

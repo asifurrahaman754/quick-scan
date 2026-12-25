@@ -101,7 +101,7 @@ export function useOcr() {
               const { flip, layout } = attempt;
               const share = 0.5 ** pass;
               const rotation = ((image.rotation + (flip ? 180 : 0)) % 360) as Rotation;
-              const prepared = await prepareForOcr(image.blob, rotation, enhancement, abort.signal);
+              const prepared = await prepareForOcr(image.blob, image.crop, rotation, enhancement, abort.signal);
               const { text, confidence } = await ocrEngine.recognize(
                 prepared,
                 layout,
