@@ -2,6 +2,8 @@ import type { Rotation, ScanSession } from "@/types";
 
 const DB_NAME = "question-scanner";
 const DB_VERSION = 1;
+/** Older scans are deleted automatically once there are more than this. */
+export const MAX_SESSIONS = 5;
 
 /** Images waiting to be scanned, kept so a tab killed while the camera is open loses nothing. */
 export interface DraftImage {
@@ -58,12 +60,29 @@ async function transact<T>(
 }
 
 export async function listSessions(): Promise<ScanSession[]> {
-  const all = (await transact<ScanSession[]>("sessions", "readonly", (s) => s.getAll())) ?? [];
-  return all.sort((a, b) => b.createdAt - a.createdAt);
+  const all = (await transact<ScanSession[]>("sessions", "readwrite", prune)) ?? [];
+  return recentSessions(all);
+}
+
+export function recentSessions(sessions: ScanSession[]): ScanSession[] {
+  return [...sessions].sort((a, b) => b.createdAt - a.createdAt).slice(0, MAX_SESSIONS);
+}
+
+/** Deletes all but the most recent scans, within the caller's transaction. */
+function prune(store: IDBObjectStore): IDBRequest<ScanSession[]> {
+  const request = store.getAll() as IDBRequest<ScanSession[]>;
+  request.addEventListener("success", () => {
+    const keep = new Set(recentSessions(request.result).map((s) => s.id));
+    for (const { id } of request.result) if (!keep.has(id)) store.delete(id);
+  });
+  return request;
 }
 
 export async function putSession(session: ScanSession): Promise<void> {
-  await transact("sessions", "readwrite", (s) => s.put(session));
+  await transact("sessions", "readwrite", (s) => {
+    s.put(session);
+    prune(s);
+  });
 }
 
 export async function deleteSession(id: string): Promise<void> {

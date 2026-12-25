@@ -59,7 +59,7 @@ Scanning, editing, history and settings then work offline. Research destinations
 
 ## Privacy
 
-Images are processed on the device and never uploaded. Selected images are kept in the browser until the scan finishes, so they survive if the phone closes the app while the camera is open; they are then deleted. Extracted text is kept in local history until you delete it.
+Images are processed on the device and never uploaded. Selected images are kept in the browser until the scan finishes, so they survive if the phone closes the app while the camera is open; they are then deleted. The text of the 5 most recent scans is kept in local history (`MAX_SESSIONS` in `src/lib/storage.ts`); older scans are deleted automatically.
 
 ## Code layout
 

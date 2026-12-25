@@ -3,6 +3,7 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
+import { MAX_SESSIONS } from "@/lib/storage";
 import { formatDate } from "@/lib/text";
 import type { ScanSession } from "@/types";
 
@@ -19,7 +20,7 @@ interface HistoryDialogProps {
 
 export function HistoryDialog({ open, onClose, ...rest }: HistoryDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} title="History" description="Scans saved on this device." size="lg">
+    <Dialog open={open} onClose={onClose} title="History" description={`Your ${MAX_SESSIONS} most recent scans, saved on this device. Older ones are deleted automatically.`} size="lg">
       <HistoryList {...rest} />
     </Dialog>
   );

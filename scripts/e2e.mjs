@@ -416,6 +416,42 @@ const scenarios = {
     await page.reload();
     await page.getByRole("button", { name: "History" }).click();
     await page.getByText("Your scans will appear here").waitFor();
+
+    // Only the five most recent scans are kept, both on load and after a new scan.
+    const stored = (seed) =>
+      page.evaluate(
+        (seed) =>
+          new Promise((resolve, reject) => {
+            const opening = indexedDB.open("question-scanner");
+            opening.onerror = () => reject(opening.error);
+            opening.onsuccess = () => {
+              const db = opening.result;
+              const tx = db.transaction("sessions", "readwrite");
+              const store = tx.objectStore("sessions");
+              for (let i = 1; i <= seed; i++)
+                store.put({ id: `s${i}`, title: `Old ${i}`, text: `Text ${i}`, language: "eng", createdAt: i * 1000, updatedAt: i * 1000, promptId: "detailed" });
+              const all = store.getAll();
+              tx.oncomplete = () => (db.close(), resolve(all.result.map((s) => s.title).sort()));
+            };
+          }),
+        seed,
+      );
+    await stored(7);
+    await page.reload();
+    await page.getByRole("button", { name: "History" }).click();
+    await item.first().getByText("Old 7").waitFor();
+    assert.equal(await item.count(), 5);
+    assert.deepEqual(await stored(0), ["Old 3", "Old 4", "Old 5", "Old 6", "Old 7"]);
+    await page.keyboard.press("Escape");
+    await page.getByTestId("gallery-input").setInputFiles(img("short.png", f.short));
+    await page.getByRole("button", { name: "Submit" }).click();
+    await page.getByRole("heading", { name: "Where do you want to research?" }).waitFor({ timeout: 60000 });
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "History" }).click();
+    await item.first().getByText(/capital of Japan/).waitFor();
+    assert.equal(await item.count(), 5);
+    await expectSoon(async () => (await stored(0)).length === 5);
+    assert.ok(!(await stored(0)).includes("Old 3"), "oldest scan removed");
     await context.close();
   },
 

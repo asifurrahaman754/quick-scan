@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteSession, listSessions, putSession, storageErrorMessage } from "@/lib/storage";
+import { deleteSession, listSessions, putSession, recentSessions, storageErrorMessage } from "@/lib/storage";
 import type { ScanSession } from "@/types";
 
 const SAVE_DELAY = 500;
@@ -18,7 +18,7 @@ export function useSessions(onStorageError: (message: string) => void) {
       .catch(() => [] as ScanSession[])
       .then((stored) => {
         if (!active) return;
-        setSessions((current) => [...current, ...stored.filter((s) => !current.some((c) => c.id === s.id))]);
+        setSessions((current) => recentSessions([...current, ...stored.filter((s) => !current.some((c) => c.id === s.id))]));
         setLoaded(true);
       });
     return () => {
@@ -62,7 +62,7 @@ export function useSessions(onStorageError: (message: string) => void) {
     setSessions((current) =>
       current.some((s) => s.id === session.id)
         ? current.map((s) => (s.id === session.id ? session : s))
-        : [session, ...current],
+        : recentSessions([session, ...current]),
     );
 
   const save = useCallback(
