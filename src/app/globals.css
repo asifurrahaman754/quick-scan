@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --paper: #f4f5f4;
+  --surface: #ffffff;
+  --sunken: #eceeec;
+  --line: #d9dddb;
+  --ink: #17201c;
+  --soft: #56625c;
+  --brand: #0b5d47;
+  --brand-strong: #084735;
+  --brand-tint: #e3efea;
+  --on-brand: #ffffff;
+  --danger: #a93226;
+  --danger-tint: #fbeae8;
+  --warn: #7a5200;
+  --warn-tint: #fbf1dc;
+  color-scheme: light;
+}
+
+.dark {
+  --paper: #101513;
+  --surface: #1a211e;
+  --sunken: #242d29;
+  --line: #34403a;
+  --ink: #e9eeeb;
+  --soft: #a3b0a9;
+  --brand: #5fc4a2;
+  --brand-strong: #7fd6b8;
+  --brand-tint: #1d352c;
+  --on-brand: #08231a;
+  --danger: #f19a90;
+  --danger-tint: #3a211e;
+  --warn: #ecc26a;
+  --warn-tint: #352a13;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-tint: var(--brand-tint);
+  --color-on-brand: var(--on-brand);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", "Nirmala UI", "Kohinoor Bangla", sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+  button:not(:disabled),
+  summary,
+  label:has(input:not(:disabled)) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  dialog {
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(10 16 13 / 0.5);
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-center text-[0.95rem] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-brand text-on-brand hover:bg-brand-strong disabled:hover:bg-brand;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface text-ink hover:bg-sunken;
+  }
+  .btn-ghost {
+    @apply text-ink hover:bg-sunken;
+  }
+  .btn-danger {
+    @apply border border-line bg-surface text-danger hover:bg-danger-tint;
+  }
+  .btn-icon {
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-ink transition-colors hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-35;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-surface;
+  }
+  .field {
+    /* 16px text stops iOS from zooming in on focus. */
+    @apply min-h-11 w-full rounded-xl border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-soft;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
